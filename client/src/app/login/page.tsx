@@ -14,8 +14,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    apiFetch<{ user: User }>("/api/auth/me")
+    apiFetch<{ user: User | null }>("/api/auth/session")
       .then(({ user }) => {
+        if (!user) return;
         if (user.mustChangePassword) router.replace("/change-password");
         else router.replace(user.role === "admin" ? "/admin" : "/employee");
       })

@@ -8,9 +8,11 @@ export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    apiFetch<{ user: User }>("/api/auth/me")
+    apiFetch<{ user: User | null }>("/api/auth/session")
       .then(({ user }) => {
-        if (user.mustChangePassword) {
+        if (!user) {
+          router.replace("/login");
+        } else if (user.mustChangePassword) {
           router.replace("/change-password");
         } else {
           router.replace(user.role === "admin" ? "/admin" : "/employee");

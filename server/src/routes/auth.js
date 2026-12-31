@@ -32,6 +32,19 @@ router.post('/logout', (req, res) => res.clearCookie('token', cookieOptions()).j
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
 
+router.get('/session', async (req, res) => {
+  try {
+    const { id, pv } = jwt.verify(req.cookies.token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    const user = await User.findById(id);
+    if (!user?.isActive || pv !== (user.passwordChangedAt?.getTime() ?? 0)) {
+      return res.json({ user: null });
+    }
+    return res.json({ user: publicUser(user) });
+  } catch {
+    return res.json({ user: null });
+  }
+});
+
 router.post('/change-password', requireAuth, async (req, res) => {
   const { currentPassword, newPassword } = passwordSchema.parse(req.body);
   const user = await User.findById(req.user.id).select('+passwordHash');

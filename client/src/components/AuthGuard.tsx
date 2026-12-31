@@ -17,9 +17,13 @@ export default function AuthGuard({ allowedRole, children }: AuthGuardProps) {
 
   useEffect(() => {
     let active = true;
-    apiFetch<{ user: User }>("/api/auth/me")
+    apiFetch<{ user: User | null }>("/api/auth/session")
       .then(({ user }) => {
         if (!active) return;
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
         if (user.mustChangePassword && pathname !== "/change-password") {
           router.replace("/change-password");
           return;
