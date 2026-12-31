@@ -43,9 +43,11 @@ export default function AuthGuard({ allowedRole, children }: AuthGuardProps) {
   if (checking || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
-          <p className="text-sm text-slate-500">Verifying session...</p>
+        <div className="flex flex-col items-center gap-3 animate-fade-up">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-500/25 animate-pulse">
+            LT
+          </div>
+          <p className="text-sm font-medium text-slate-500">Securing your workspace...</p>
         </div>
       </div>
     );
