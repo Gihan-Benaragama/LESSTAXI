@@ -6,10 +6,12 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   Eye,
   KeyRound,
   Pencil,
   Plus,
+  Printer,
   Search,
   UserCheck,
   UserMinus,
@@ -18,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import AuthGuard from "../../components/AuthGuard";
+import DailyHoursChart from "../../components/DailyHoursChart";
 import Navbar from "../../components/Navbar";
 import {
   apiFetch,
@@ -34,6 +37,7 @@ interface EmployeeFormData {
   phone: string;
   department: string;
   designation: string;
+  hourlyRate: string;
 }
 
 const emptyForm: EmployeeFormData = {
@@ -43,6 +47,7 @@ const emptyForm: EmployeeFormData = {
   phone: "",
   department: "",
   designation: "",
+  hourlyRate: "0",
 };
 
 function initials(name: string) {
@@ -65,6 +70,7 @@ function AdminDashboard() {
   const [tempCreds, setTempCreds] = useState<{
     email: string;
     password: string;
+    emailSent?: boolean;
   } | null>(null);
 
   const [modalMode, setModalMode] = useState<"add" | "edit" | "view" | null>(null);
@@ -144,6 +150,7 @@ function AdminDashboard() {
       phone: emp.phone,
       department: emp.department,
       designation: emp.designation,
+      hourlyRate: String(emp.hourlyRate ?? 0),
     });
     setError("");
     setModalMode("edit");
@@ -155,18 +162,31 @@ function AdminDashboard() {
     setError("");
     setNotice("");
     try {
+      const payload = {
+        ...form,
+        hourlyRate: Number(form.hourlyRate) || 0,
+      };
       if (modalMode === "add") {
-        const res = await apiFetch<{ employee: Employee; temporaryPassword: string }>(
-          "/api/employees",
-          { method: "POST", body: JSON.stringify(form) }
-        );
-        setTempCreds({ email: res.employee.email, password: res.temporaryPassword });
+        const res = await apiFetch<{
+          employee: Employee;
+          temporaryPassword: string;
+          emailSent?: boolean;
+        }>("/api/employees", { method: "POST", body: JSON.stringify(payload) });
+        setTempCreds({
+          email: res.employee.email,
+          password: res.temporaryPassword,
+          emailSent: res.emailSent,
+        });
         setCopied(false);
-        setNotice(`Employee ${res.employee.fullName} created.`);
+        setNotice(
+          res.emailSent
+            ? `Employee ${res.employee.fullName} created and credentials emailed.`
+            : `Employee ${res.employee.fullName} created.`
+        );
       } else if (modalMode === "edit" && selectedEmp) {
         await apiFetch(`/api/employees/${selectedEmp._id}`, {
           method: "PUT",
-          body: JSON.stringify(form),
+          body: JSON.stringify(payload),
         });
         setNotice(`Employee ${form.fullName} updated.`);
       }
@@ -200,13 +220,42 @@ function AdminDashboard() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function exportCsv() {
+    if (!report) return;
+    const emp = employees.find((e) => e._id === reportEmpId);
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = [
+      ["Employee", "Employee ID", "Month", "Date", "Sessions", "Daily Hours"],
+      ...report.days.map((d) => [
+        emp?.fullName ?? "",
+        emp?.employeeId ?? "",
+        report.month,
+        d.date,
+        d.sessions.map((s) => `${formatTime(s.checkIn)} - ${formatTime(s.checkOut)}`).join(" | "),
+        d.totalHours.toFixed(2),
+      ]),
+      [],
+      ["Monthly Total Hours", report.totalHours.toFixed(2)],
+      ["Hourly Rate", (report.hourlyRate ?? 0).toFixed(2)],
+      ["Estimated Salary", (report.estimatedSalary ?? 0).toFixed(2)],
+    ];
+    const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance-${emp?.employeeId ?? "report"}-${report.month}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const activeCount = employees.filter((e) => e.isActive).length;
   const inactiveCount = employees.length - activeCount;
 
   return (
     <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
       {/* Header + Segmented Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up no-print">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Admin Workspace
@@ -243,7 +292,7 @@ function AdminDashboard() {
       </div>
 
       {/* KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up-delay-1">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up-delay-1 no-print">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -300,7 +349,10 @@ function AdminDashboard() {
               <KeyRound className="h-4 w-4" />
             </div>
             <div className="text-sm text-amber-950">
-              <p className="font-bold">Temporary Password Generated (shown only once)</p>
+              <p className="font-bold">
+                Temporary Password Generated (shown only once)
+                {tempCreds.emailSent ? " · Emailed to employee" : ""}
+              </p>
               <p className="mt-1 text-amber-900">
                 Email: <span className="font-mono font-semibold">{tempCreds.email}</span>
                 {" · "}
@@ -451,7 +503,7 @@ function AdminDashboard() {
                 Select an employee and month to review daily sessions and total hours
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-wrap items-end gap-3 no-print">
               <div>
                 <label htmlFor="rep-emp" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Employee
@@ -481,10 +533,26 @@ function AdminDashboard() {
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
+              <button
+                onClick={exportCsv}
+                disabled={!report || report.days.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export CSV</span>
+              </button>
+              <button
+                onClick={() => window.print()}
+                disabled={!report}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Export PDF</span>
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Month</p>
               <p className="text-lg font-bold text-slate-900 mt-1">{reportMonth}</p>
@@ -503,6 +571,14 @@ function AdminDashboard() {
                 {report ? `${report.totalHours.toFixed(2)} hrs` : "—"}
               </p>
             </div>
+            <div className="rounded-xl bg-emerald-50/80 border border-emerald-200/70 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Estimated Salary ({report?.hourlyRate ? `${report.hourlyRate}/hr` : "No rate"})
+              </p>
+              <p className="text-lg font-bold text-emerald-900 mt-1">
+                {report ? `${(report.estimatedSalary ?? 0).toFixed(2)}` : "—"}
+              </p>
+            </div>
           </div>
 
           {loadingReport ? (
@@ -512,8 +588,10 @@ function AdminDashboard() {
               No attendance sessions found for this employee in {reportMonth}.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="space-y-5">
+              <DailyHoursChart days={report.days} />
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
                     <th className="py-3 pr-4 font-semibold">Date</th>
@@ -559,6 +637,7 @@ function AdminDashboard() {
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </section>
@@ -610,6 +689,12 @@ function AdminDashboard() {
                 <dt className="text-slate-500 text-xs">Department</dt>
                 <dd className="font-medium text-slate-900 mt-0.5">{selectedEmp.department}</dd>
               </div>
+              <div>
+                <dt className="text-slate-500 text-xs">Hourly Rate</dt>
+                <dd className="font-medium text-slate-900 mt-0.5">
+                  {(selectedEmp.hourlyRate ?? 0).toFixed(2)} / hr
+                </dd>
+              </div>
             </dl>
 
             <div className="flex justify-end gap-2">
@@ -656,6 +741,7 @@ function AdminDashboard() {
                   ["phone", "Phone Number", "+94771234567"],
                   ["department", "Department", "Operations"],
                   ["designation", "Designation", "Coordinator"],
+                  ["hourlyRate", "Hourly Rate (optional)", "0"],
                 ] as const
               ).map(([key, label, placeholder]) => (
                 <div key={key}>
@@ -664,8 +750,10 @@ function AdminDashboard() {
                   </label>
                   <input
                     id={`emp-${key}`}
-                    type={key === "email" ? "email" : "text"}
-                    required
+                    type={key === "email" ? "email" : key === "hourlyRate" ? "number" : "text"}
+                    min={key === "hourlyRate" ? "0" : undefined}
+                    step={key === "hourlyRate" ? "0.01" : undefined}
+                    required={key !== "hourlyRate"}
                     value={form[key]}
                     onChange={(e) => setForm({ ...form, [key]: e.target.value })}
                     placeholder={placeholder}

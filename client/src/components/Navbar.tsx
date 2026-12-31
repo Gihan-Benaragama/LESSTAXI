@@ -28,7 +28,7 @@ export default function Navbar({ user }: { user: User }) {
   }
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-white/85 border-b border-slate-200/80">
+    <header className="sticky top-0 z-40 backdrop-blur-md bg-white/85 border-b border-slate-200/80 print:hidden">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-bold flex items-center justify-center text-sm shadow-sm shadow-indigo-500/30">

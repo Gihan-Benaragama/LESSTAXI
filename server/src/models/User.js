@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, trim: true },
   department: { type: String, trim: true },
   designation: { type: String, trim: true },
+  hourlyRate: { type: Number, default: 0, min: 0 },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ['admin', 'employee'], default: 'employee' },
   isActive: { type: Boolean, default: true },

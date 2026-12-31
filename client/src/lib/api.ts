@@ -18,6 +18,7 @@ export interface Employee {
   phone: string;
   department: string;
   designation: string;
+  hourlyRate?: number;
   role: Role;
   isActive: boolean;
   mustChangePassword: boolean;
@@ -40,6 +41,8 @@ export interface MonthReport {
   month: string;
   days: DayReport[];
   totalHours: number;
+  hourlyRate?: number;
+  estimatedSalary?: number;
 }
 
 export async function apiFetch<T>(

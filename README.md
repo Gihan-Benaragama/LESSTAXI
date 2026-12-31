@@ -16,7 +16,10 @@ A full-stack Mini HR & Attendance Management System built with **Next.js (React 
   - Database-level partial unique index preventing double check-ins while an open session exists.
   - Today's activity view and monthly attendance history.
 - **Monthly Attendance Reports (Admin)**:
-  - Select any employee and month (`YYYY-MM`) to inspect daily sessions, daily totals, and total monthly hours.
+  - Select any employee and month (`YYYY-MM`) to inspect daily sessions, daily totals, interactive daily hours chart, and total monthly hours.
+  - Export monthly reports to **CSV** or **PDF** (print view), with **basic salary estimation** (`totalHours × hourlyRate`).
+- **Optional Email Delivery**:
+  - When `SMTP_*` environment variables are configured, new employee temporary credentials are automatically emailed via `nodemailer` (and still shown once in the Admin UI if SMTP is not set).
 
 ## Project Structure
 
@@ -44,6 +47,11 @@ Copy `server/.env.example` to `server/.env` and fill in your values:
 | `CLIENT_URL` | Allowed frontend origin (CORS/CSRF) | `http://localhost:3000` |
 | `ADMIN_EMAIL` | Initial admin email for seeding | `admin@lesstaxi.com` |
 | `ADMIN_PASSWORD` | Initial admin password for seeding | `ChangeMe123!` |
+| `SMTP_HOST` | *(Optional)* SMTP server host for emailing credentials | `smtp.gmail.com` |
+| `SMTP_PORT` | *(Optional)* SMTP port | `587` |
+| `SMTP_USER` | *(Optional)* SMTP username | `user@example.com` |
+| `SMTP_PASS` | *(Optional)* SMTP password / app password | `app-password` |
+| `SMTP_FROM` | *(Optional)* Sender email address | `no-reply@lesstaxi.com` |
 
 ### Frontend (`client/.env.local`)
 Copy `client/.env.example` to `client/.env.local`:

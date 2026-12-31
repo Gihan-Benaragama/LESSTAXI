@@ -6,6 +6,7 @@ import User from '../models/User.js';
 import { requireAuth, requireRole, requirePasswordChanged } from '../middleware/auth.js';
 import { employeeSchema, monthSchema } from '../validation.js';
 import { monthReport } from '../attendance.js';
+import { sendCredentialsEmail } from '../mailer.js';
 
 const router = Router();
 router.use(requireAuth, requirePasswordChanged, requireRole('admin'));
@@ -27,7 +28,12 @@ router.post('/', async (req, res) => {
   const temporaryPassword = randomBytes(9).toString('base64url');
   const employee = await User.create({ ...data, passwordHash: await bcrypt.hash(temporaryPassword, 12) });
   const { passwordHash, ...safe } = employee.toObject();
-  res.status(201).json({ employee: safe, temporaryPassword }); // shown only once
+  const emailResult = await sendCredentialsEmail({
+    to: safe.email,
+    fullName: safe.fullName,
+    temporaryPassword,
+  });
+  res.status(201).json({ employee: safe, temporaryPassword, emailSent: emailResult.sent }); // shown only once
 });
 
 router.get('/:id', (req, res) => res.json({ employee: req.employee }));
@@ -45,7 +51,10 @@ router.patch('/:id/deactivate', async (req, res) => {
 });
 
 router.get('/:id/report', async (req, res) => {
-  res.json(await monthReport(req.employee._id, monthSchema.parse(req.query.month)));
+  const report = await monthReport(req.employee._id, monthSchema.parse(req.query.month));
+  const hourlyRate = req.employee.hourlyRate ?? 0;
+  const estimatedSalary = Math.round(report.totalHours * hourlyRate * 100) / 100;
+  res.json({ ...report, hourlyRate, estimatedSalary });
 });
 
 export default router;

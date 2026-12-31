@@ -12,6 +12,7 @@ import {
   Timer,
 } from "lucide-react";
 import AuthGuard from "../../components/AuthGuard";
+import DailyHoursChart from "../../components/DailyHoursChart";
 import Navbar from "../../components/Navbar";
 import {
   apiFetch,
@@ -290,8 +291,10 @@ function EmployeeDashboard({ user }: { user: User }) {
             No attendance records found for {month}.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="space-y-5">
+            <DailyHoursChart days={history.days} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
                   <th className="py-3 pr-4 font-semibold">Date</th>
@@ -337,6 +340,7 @@ function EmployeeDashboard({ user }: { user: User }) {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

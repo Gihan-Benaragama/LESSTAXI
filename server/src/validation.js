@@ -17,6 +17,7 @@ export const employeeSchema = z.strictObject({
   phone: z.string().trim().regex(/^\+?[0-9 ]{9,15}$/, 'Invalid phone number'),
   department: text,
   designation: text,
+  hourlyRate: z.coerce.number().min(0).max(1000000).optional(),
 });
 
 export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
