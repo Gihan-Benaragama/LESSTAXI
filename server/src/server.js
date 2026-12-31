@@ -18,20 +18,25 @@ app.use(helmet());
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
-// CORS + CSRF protection: allow configured client origin with credentials
+// CORS + CSRF protection: allow configured client origin(s) with credentials
 app.use((req, res, next) => {
   const origin = req.get('origin');
-  const allowed = process.env.CLIENT_URL || 'http://localhost:3000';
-  if (origin === allowed) {
-    res.setHeader('Access-Control-Allow-Origin', allowed);
+  const allowedList = (process.env.CLIENT_URL || 'http://localhost:3000')
+    .split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const isAllowed = Boolean(origin && allowedList.includes(origin));
+
+  if (isAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   }
   if (req.method === 'OPTIONS') {
-    return origin === allowed ? res.sendStatus(204) : res.status(403).json({ message: 'Origin not allowed' });
+    return isAllowed ? res.sendStatus(204) : res.status(403).json({ message: 'Origin not allowed' });
   }
-  if (req.method !== 'GET' && origin && origin !== allowed) {
+  if (req.method !== 'GET' && origin && !isAllowed) {
     return res.status(403).json({ message: 'Origin not allowed' });
   }
   next();
